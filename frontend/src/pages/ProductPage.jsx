@@ -8,6 +8,8 @@ import Stars from '../components/Stars.jsx';
 import { Status } from '../components/Status.jsx';
 import { useAsync } from '../components/useAsync.js';
 
+const DETAIL_IMAGE_SIZES = '(min-width: 1440px) 660px, (min-width: 1024px) calc(50vw - 60px), (min-width: 768px) calc(50vw - 44px), (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)';
+
 export default function ProductPage() {
   const { slug } = useParams();
   const { data: p, error, loading } = useAsync(() => api.product(slug), [slug]);
@@ -43,7 +45,7 @@ export default function ProductPage() {
 
       <div className="grid gap-6 md:grid-cols-2 md:gap-10">
         <div className="overflow-hidden rounded-3xl shadow-soft md:sticky md:top-28 md:self-start">
-          <ProductImage slug={p.slug} name={p.name} />
+          <ProductImage slug={p.slug} alt={p.name} sizes={DETAIL_IMAGE_SIZES} priority className="w-full" />
         </div>
 
         <div>

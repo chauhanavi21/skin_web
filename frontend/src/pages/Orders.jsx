@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { api, money } from '../api.js';
+import ProductImage from '../components/ProductImage.jsx';
 import { Status } from '../components/Status.jsx';
 import { useAsync } from '../components/useAsync.js';
 
@@ -32,7 +33,7 @@ export default function Orders() {
             >
               <div className="-space-x-3 flex">
                 {o.items.slice(0, 3).map((i) => (
-                  <img key={i.productId} src={`/images/products/${i.slug}.jpg`} alt="" loading="lazy" className="h-12 w-12 rounded-full border-2 border-white object-cover" />
+                  <ProductImage key={i.productId} slug={i.slug} alt="" sizes="48px" className="h-12 w-12 rounded-full border-2 border-white" />
                 ))}
               </div>
               <div className="min-w-0 flex-1">

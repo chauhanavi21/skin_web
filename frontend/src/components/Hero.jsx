@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { money } from '../api.js';
 import { MAX_QTY, useCart } from '../context/CartContext.jsx';
+import ProductImage from './ProductImage.jsx';
 import RotatingWord from './RotatingWord.jsx';
+
+const HERO_IMAGE_SIZES = '(min-width: 1440px) 414px, (min-width: 1024px) calc(43vw - 200px), (min-width: 640px) 414px, calc(90vw - 72px)';
+const THUMBNAIL_SIZES = '(min-width: 1024px) 80px, (min-width: 640px) 64px, 56px';
 
 /** Landing hero: headline on the left, a round product showcase (with thumbnails to switch product) on the right. */
 export default function Hero({ products }) {
@@ -102,14 +106,13 @@ export default function Hero({ products }) {
               <div className="absolute inset-0 rounded-full bg-brand-100" />
               {product ? (
                 <Link to={`/product/${product.slug}`} aria-label={product.name}>
-                  <img
+                  <ProductImage
                     key={product.slug}
-                    src={`/images/products/${product.slug}.jpg`}
+                    slug={product.slug}
                     alt={product.name}
-                    width="800"
-                    height="800"
-                    fetchPriority="high"
-                    className="absolute inset-[5%] h-[90%] w-[90%] animate-pop-in rounded-full object-cover shadow-2xl ring-8 ring-white"
+                    sizes={HERO_IMAGE_SIZES}
+                    priority
+                    className="absolute inset-[5%] h-[90%] w-[90%] animate-pop-in rounded-full shadow-2xl ring-8 ring-white"
                   />
                 </Link>
               ) : (
@@ -141,7 +144,7 @@ export default function Hero({ products }) {
                       i === index ? 'ring-accent-400' : 'ring-brand-100 opacity-80 hover:opacity-100'
                     }`}
                   >
-                    <img src={`/images/products/${p.slug}.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <ProductImage slug={p.slug} alt="" sizes={THUMBNAIL_SIZES} className="h-full w-full" />
                   </button>
                 ) : (
                   <div key={i} className="h-14 w-14 animate-pulse rounded-full bg-brand-200 sm:h-16 sm:w-16 lg:h-20 lg:w-20" />
