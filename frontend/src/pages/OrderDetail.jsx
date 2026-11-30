@@ -1,5 +1,6 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api, money } from '../api.js';
+import ProductImage from '../components/ProductImage.jsx';
 import { Status } from '../components/Status.jsx';
 import { useAsync } from '../components/useAsync.js';
 import { formatDate } from './Orders.jsx';
@@ -29,7 +30,7 @@ export default function OrderDetail() {
         <ul className="divide-y divide-brand-100 rounded-2xl border border-brand-100 bg-white shadow-soft">
           {o.items.map((i) => (
             <li key={i.productId} className="flex items-center gap-4 p-3 sm:p-4">
-              <img src={`/images/products/${i.slug}.jpg`} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20" />
+              <ProductImage slug={i.slug} alt="" sizes="(min-width: 640px) 80px, 64px" className="h-16 w-16 shrink-0 rounded-xl sm:h-20 sm:w-20" />
               <div className="min-w-0 flex-1">
                 <Link to={`/product/${i.slug}`} className="font-semibold hover:text-brand-800">{i.name}</Link>
                 <p className="text-sm text-slate-500">{money(i.priceCents)} × {i.qty}</p>

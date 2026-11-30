@@ -4,6 +4,8 @@ import { useCart } from '../context/CartContext.jsx';
 import ProductImage from './ProductImage.jsx';
 import Stars from './Stars.jsx';
 
+const CARD_SIZES = '(min-width: 1440px) 324px, (min-width: 1024px) 24vw, (min-width: 768px) 31vw, 46vw';
+
 export default function ProductCard({ product }) {
   const { add } = useCart();
   const soldOut = product.stock === 0;
@@ -11,7 +13,12 @@ export default function ProductCard({ product }) {
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-brand-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-xl hover:shadow-brand-900/10">
       <Link to={`/product/${product.slug}`} className="relative block overflow-hidden" aria-label={product.name}>
-        <ProductImage slug={product.slug} name={product.name} className="transition duration-700 group-hover:scale-110" />
+        <ProductImage
+          slug={product.slug}
+          alt={product.name}
+          sizes={CARD_SIZES}
+          className="w-full transition duration-700 group-hover:scale-110"
+        />
         {soldOut ? (
           <span className="absolute left-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-0.5 text-xs font-medium text-white">Sold out</span>
         ) : (
