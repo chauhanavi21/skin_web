@@ -92,7 +92,8 @@ $env:API_URL = "http://localhost:4100"; npm run dev
 - **Payments are a local stand-in**: placing an order marks it `paid`. Real payment and email providers are intentionally not wired up yet.
 - The JWT signing key is generated into `backend/data/jwt.secret` (gitignored), or set `JWT_SECRET`.
 - The database lives in `backend/data/ecom.db` (gitignored). Delete it to start fresh.
-- Product photos are free Unsplash images stored locally in `frontend/public/images/products/<slug>.jpg`. Several products share a stock photo, so swap in real product shots when you have them.
+- Product photos are free Unsplash images stored locally in `frontend/public/images/products/<slug>.jpg`. The dev and production build commands generate responsive WebP variants from those originals. To update the variants while developing, replace a source photo and run `npm run images:generate` from `frontend`.
+- The browser selects a size for each product photo based on its display width and pixel density. It can load the original JPEG if a WebP is unavailable. Vite preview serves the fingerprinted variants with `Cache-Control: public, max-age=31536000, immutable`. Apply that header to existing files under `/images/responsive-products/` on a production static host.
 - **Theme.** Every colour comes from one setting, `ACTIVE_PALETTE`, at the top of `frontend/tailwind.config.js`. It is `'peach'` (peach, brown and rose pink); change it to `'blue'` for the light-blue version. Restart the dev server after changing it.
 - Fonts are bundled locally via `@fontsource`, so the site makes no third-party requests.
 
