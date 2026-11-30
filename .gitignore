@@ -1,5 +1,7 @@
 node_modules/
 dist/
+frontend/public/images/responsive-products/
+frontend/src/generated/product-images.json
 .env
 .env.*
 backend/data/
