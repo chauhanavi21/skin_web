@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { HttpError } from '../http.js';
+import { parseSearchQuery, rankProducts, searchEnabled } from '../search.js';
 
 const router = Router();
 
@@ -34,8 +35,8 @@ export function toProduct(row) {
 }
 
 // GET /api/products?category=skin&type=serum&q=vitamin&sort=price-asc&featured=1
-router.get('/', (req, res) => {
-  const { category, type, q, sort = 'featured', featured } = req.query;
+router.get('/', async (req, res) => {
+  const { category, type, q, sort, featured, search } = req.query;
   const where = [];
   const params = [];
 
@@ -48,15 +49,40 @@ router.get('/', (req, res) => {
     params.push(type);
   }
   if (featured === '1') where.push('featured = 1');
-  if (typeof q === 'string' && q.trim()) {
-    const like = `%${q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const hasSort = typeof sort === 'string' && Object.hasOwn(SORTS, sort);
+  const orderBy = hasSort ? SORTS[sort] : SORTS.featured;
+  const select = () => {
+    const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
+    return db.prepare(`SELECT * FROM products${clause} ORDER BY ${orderBy}`).all(...params);
+  };
+
+  let text = typeof q === 'string' ? q.trim() : '';
+  res.set('X-Bloom-Search', 'classic');
+  if (text && searchEnabled && search !== 'classic') {
+    const query = parseSearchQuery(text);
+    text = query.text;
+    if (query.priceCents !== undefined) {
+      where.push(query.inclusive ? 'price_cents <= ?' : 'price_cents < ?');
+      params.push(query.priceCents);
+    }
+    const candidates = select();
+    const ranked = text && candidates.length ? await rankProducts(text, candidates) : candidates;
+    if (ranked) {
+      res.set('X-Bloom-Search', 'trained');
+      if (!hasSort) return res.json(ranked.map(toProduct));
+      const ids = new Set(ranked.map((row) => row.id));
+      return res.json(candidates.filter((row) => ids.has(row.id)).map(toProduct));
+    }
+    res.set('X-Bloom-Search', 'fallback');
+  }
+
+  if (text) {
+    const like = `%${text.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     where.push(`(name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR type LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')`);
     params.push(like, like, like, like);
   }
 
-  const orderBy = SORTS[sort] || SORTS.featured;
-  const sql = `SELECT * FROM products ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${orderBy}`;
-  res.json(db.prepare(sql).all(...params).map(toProduct));
+  res.json(select().map(toProduct));
 });
 
 // GET /api/products/meta -> categories and their product types, for building filters
