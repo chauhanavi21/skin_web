@@ -59,10 +59,10 @@ measures error and coverage on later dates.
 
 | Held-out measure | 7 days | 14 days |
 | --- | ---: | ---: |
-| Model median WAPE | 19.5% | 23.5% |
+| Model median WAPE | 19.9% | 23.5% |
 | Repeat last week WAPE | 20.3% | 27.0% |
 | In-stock 28-day average WAPE | 25.1% | 25.0% |
-| Actual demand at or below the nominal 90th percentile | 89.9% | 83.8% |
+| Actual demand at or below the nominal 90th percentile | 89.3% | 83.8% |
 | Scored series with complete, in-stock targets | 5,828 | 2,208 |
 
 WAPE is total absolute forecast error divided by total actual sales. These

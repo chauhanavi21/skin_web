@@ -105,7 +105,8 @@ def training_rows(db, horizon):
                               ROWS BETWEEN 1 FOLLOWING AND {horizon} FOLLOWING)
         ),
         examples AS (
-            SELECT {FEATURE_COLUMNS}, target, target_end, target_days, labels.stockout_hours, features.dt,
+            SELECT features.store_id, features.product_id, {FEATURE_COLUMNS}, target, target_end, target_days,
+                   labels.stockout_hours, features.dt,
                    date_diff('day', features.dt, last_dt) AS days_to_end
             FROM features JOIN labels USING (store_id, product_id, dt)
             WHERE days_to_end IN ({horizon}, {2 * horizon}) OR days_to_end >= {3 * horizon}
@@ -114,6 +115,7 @@ def training_rows(db, horizon):
                CASE WHEN days_to_end = {horizon} THEN 2 WHEN days_to_end = {2 * horizon} THEN 1 ELSE 0 END AS fold
         FROM examples
         WHERE target_end = dt + {horizon} AND target_days = {horizon} AND stockout_hours = 0
+        ORDER BY fold, store_id, product_id, dt
     """).fetchnumpy()
     return matrix(data), data["target"], data["fold"]
 
