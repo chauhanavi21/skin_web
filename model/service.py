@@ -105,7 +105,9 @@ class Ranker:
             " sunscreen " in target_phrase or SPF_TITLE.search(shopping_target)
         ) else []
         if spf_requests:
-            match &= np.array([any(matches_spf(spf, doc.title) for spf in spf_requests) for doc in documents])
+            labeled_spf = np.array([any(matches_spf(spf, doc.title) for spf in spf_requests) for doc in documents])
+            # A standalone SPF value is a catalog lookup even when its embedding score is low.
+            match = labeled_spf if SPF_REQUEST.fullmatch(query.text.strip()) else match & labeled_spf
 
         dry_shampoo = " dry shampoo " in target_phrase
         if dry_shampoo:
