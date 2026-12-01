@@ -48,13 +48,17 @@ def matches(path, size, checksum):
 
 def download(name):
     url, size, checksum = FILES[name]
-    target = DATA / name
+    download_file(DATA / name, url, size, checksum)
+
+
+def download_file(target, url, size, checksum):
+    name = target.name
     if matches(target, size, checksum):
         print(f"Verified {name}", flush=True)
         return
 
     print(f"Downloading {name} ({size / 1e6:.1f} MB)", flush=True)
-    with NamedTemporaryFile(dir=DATA, suffix=".part", delete=False) as file:
+    with NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as file:
         pending = Path(file.name)
         try:
             request = Request(url, headers={"User-Agent": "Bloom-Search"})
