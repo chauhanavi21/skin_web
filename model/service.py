@@ -5,6 +5,7 @@ from functools import lru_cache
 import json
 import os
 from pathlib import Path
+import re
 
 from fastapi import FastAPI, Request
 import lightgbm as lgb
@@ -17,6 +18,20 @@ from ranking import Encoder, FEATURES, Product, Query, features, normalize
 
 
 MIN_SEMANTIC_SIMILARITY = 0.83
+INTENT_BOUNDARY = re.compile(r"\b(?:to|for|with|without|that|which)\b")
+SPF_REQUEST = re.compile(r"\b(?:(at least|at most)\s+)?spf\s*(\d+)\b\s*(\+)?", re.IGNORECASE)
+SPF_TITLE = re.compile(r"\bspf\s*(\d+)\b")
+
+
+def matches_spf(request, title):
+    modifier, amount, plus = request.groups()
+    target = int(amount)
+    values = [int(value) for value in SPF_TITLE.findall(title)]
+    if plus or (modifier and modifier.lower() == "at least"):
+        return any(value >= target for value in values)
+    if modifier:
+        return any(value <= target for value in values)
+    return target in values
 
 
 def correct_title_terms(terms, vocabulary):
@@ -78,14 +93,26 @@ class Ranker:
         semantic_match = (similarities >= MIN_SEMANTIC_SIMILARITY) & (scores >= self.threshold)
         match = matches_title_terms | matches_detail_terms | (exact_brand == 1) | semantic_match
 
-        # When the query names a catalog type, retain matches for that type and literal product names.
+        # A type mentioned in a purpose clause can be what the shopper wants to remove or use alongside the product.
         types = [normalize(product.type) for product in request.products]
-        query_phrase = f" {query.normalized} "
-        requested_types = {kind for kind in types if kind and f" {kind} " in query_phrase}
+        shopping_target = INTENT_BOUNDARY.split(query.normalized, maxsplit=1)[0].strip()
+        target_phrase = f" {shopping_target} "
+        requested_types = {kind for kind in types if kind and f" {kind} " in target_phrase}
         if requested_types:
             match &= matches_title_terms | np.array([kind in requested_types for kind in types])
+
+        spf_requests = list(SPF_REQUEST.finditer(query.text)) if (
+            " sunscreen " in target_phrase or SPF_TITLE.search(shopping_target)
+        ) else []
+        if spf_requests:
+            match &= np.array([any(matches_spf(spf, doc.title) for spf in spf_requests) for doc in documents])
+
+        dry_shampoo = " dry shampoo " in target_phrase
+        if dry_shampoo:
+            match &= np.array([" dry shampoo " in f" {doc.title} {kind} " for doc, kind in zip(documents, types)])
+
         order = np.lexsort((-scores, -exact_brand, -exact_title))
-        if not match.any() and not requested_types:
+        if not match.any() and not (requested_types or spf_requests or dry_shampoo):
             vocabulary = set.union(*(doc.title_terms for doc in documents))
             corrected = correct_title_terms(query.terms, vocabulary)
             if corrected:
