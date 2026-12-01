@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory forecast</title>
+  <style>
+    :root { color-scheme: light; color: #17251e; background: #eef2e9; font: 16px/1.45 Inter, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1100px, 100% - 2rem); margin: 2.5rem auto; }
+    header { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+    h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 700; letter-spacing: -.05em; }
+    h2 { margin: 0; font-size: 1.2rem; }
+    p { margin: .35rem 0; }
+    .muted { color: #475d50; }
+    .panel { background: #fffdf8; border: 1px solid #d5dfcf; border-radius: 14px; padding: 1.2rem; margin-top: 1rem; }
+    .toolbar, .pagination { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; }
+    .toolbar { margin-bottom: 1rem; }
+    label { display: grid; gap: .3rem; font-size: .875rem; }
+    input, select, button, .download { font: inherit; padding: .5rem .7rem; border: 1px solid #abbcad; border-radius: 6px; background: #fffdf8; color: inherit; }
+    input { max-width: 15rem; width: 100%; }
+    button, select { cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    .download { background: #184d38; color: white; text-decoration: none; border-color: #184d38; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; min-width: 520px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: .65rem .6rem; text-align: left; border-bottom: 1px solid #e1e7dd; }
+    th { white-space: nowrap; font-size: .875rem; color: #475d50; }
+    td:nth-last-child(-n+2), th:nth-last-child(-n+2) { text-align: right; }
+    .pagination { justify-content: space-between; align-items: center; margin-top: .9rem; }
+    .pages { display: flex; gap: .5rem; }
+    dl { display: flex; gap: 1.2rem 2rem; flex-wrap: wrap; margin: .8rem 0 .6rem; }
+    dt { color: #475d50; font-size: .875rem; }
+    dd { margin: .1rem 0 0; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
+    @media (max-width: 540px) { main { margin: 1.2rem auto; } .panel { padding: .8rem; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Inventory forecast</h1>
+      <p id="history" class="muted"></p>
+    </div>
+    <a class="download" href="inventory-forecast.csv" download>Download CSV</a>
+  </header>
+  <section class="panel" aria-label="Forecasts by store and product">
+    <div class="toolbar">
+      <label>Forecast horizon <select id="horizon"><option value="7">7 days</option><option value="14">14 days</option></select></label>
+      <label>Store ID <input id="store" type="search" autocomplete="off"></label>
+      <label>Product ID <input id="product" type="search" autocomplete="off"></label>
+    </div>
+    <p id="units" class="muted"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Store ID</th><th scope="col">Product ID</th><th scope="col">Sales through</th><th scope="col">Median demand</th><th scope="col">90th percentile</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <p id="count" class="muted" aria-live="polite"></p>
+      <div class="pages"><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button></div>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="backtest">
+    <h2 id="backtest">Backtest</h2>
+    <dl>
+      <div><dt>Median WAPE</dt><dd id="wape"></dd></div>
+      <div><dt>Repeat last week WAPE</dt><dd id="week"></dd></div>
+      <div><dt>In-stock average WAPE</dt><dd id="baseline"></dd></div>
+      <div><dt>90th percentile coverage</dt><dd id="coverage"></dd></div>
+    </dl>
+    <p id="evaluation" class="muted"></p>
+  </section>
+</main>
+<script type="application/json" id="forecast-data">@@FORECAST_DATA@@</script>
+<script>
+  const data = JSON.parse(document.getElementById('forecast-data').textContent);
+  const element = (id) => document.getElementById(id);
+  const setText = (id, text) => { element(id).textContent = text; };
+  const number = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 5 });
+  const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+  const formatPercent = (value) => value === null ? 'Unavailable' : percent.format(value);
+  const pageSize = 30;
+  const length = data.rows.length.toLocaleString();
+  const total = data.series_count.toLocaleString();
+  let page = 0;
+  let sorted = [];
+  let horizon = '';
+
+  setText('history', `${data.training.source} · ${length} of ${total} series forecast · history through ${data.history.last_date}`);
+  setText('units', `Forecasts use ${data.training.units}. The 90th percentile estimates an upper demand level for the period.`);
+
+  function render() {
+    const selected = element('horizon').value;
+    const column = selected === '7' ? 3 : 5;
+    if (horizon !== selected) {
+      horizon = selected;
+      sorted = [...data.rows].sort((a, b) => b[column] - a[column]);
+    }
+    const store = element('store').value.trim().toLowerCase();
+    const product = element('product').value.trim().toLowerCase();
+    const matching = sorted.filter((row) => row[0].toLowerCase().includes(store) && row[1].toLowerCase().includes(product));
+    const start = page * pageSize;
+    const visible = matching.slice(start, start + pageSize);
+    const rows = visible.map((row) => {
+      const tr = document.createElement('tr');
+      for (const value of [row[0], row[1], row[2], number.format(row[column]), number.format(row[column + 1])]) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.append(td);
+      }
+      return tr;
+    });
+    element('results').replaceChildren(...rows);
+    setText('count', visible.length ? `${(start + 1).toLocaleString()}–${(start + visible.length).toLocaleString()} of ${matching.length.toLocaleString()}` : 'No matching forecasts.');
+    element('prev').disabled = page === 0;
+    element('next').disabled = start + pageSize >= matching.length;
+
+    const metrics = data.metrics[horizon];
+    setText('wape', formatPercent(metrics.median_wape));
+    setText('week', formatPercent(metrics.repeat_last_week_wape));
+    setText('baseline', formatPercent(metrics.in_stock_mean_wape));
+    setText('coverage', formatPercent(metrics.p90_coverage));
+    setText('evaluation', `Scored ${metrics.examples.test.toLocaleString()} of ${metrics.holdout_series_with_history.toLocaleString()} series with enough history and a held-out window. Scored windows had no recorded stockouts. WAPE is total absolute error divided by actual sales.`);
+  }
+
+  for (const id of ['horizon', 'store', 'product']) element(id).addEventListener('input', () => { page = 0; render(); });
+  element('prev').addEventListener('click', () => { page -= 1; render(); });
+  element('next').addEventListener('click', () => { page += 1; render(); });
+  render();
+</script>
+</body>
+</html>
