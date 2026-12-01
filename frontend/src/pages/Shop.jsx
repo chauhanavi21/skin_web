@@ -20,7 +20,7 @@ export default function Shop() {
   const category = params.get('category') || '';
   const type = params.get('type') || '';
   const q = params.get('q') || '';
-  const sort = params.get('sort') || 'featured';
+  const sort = params.get('sort') || (q.trim() ? 'relevance' : 'featured');
 
   const meta = useAsync(() => api.productMeta(), []);
   const { data, error, loading } = useAsync(() => api.products({ category, type, q, sort }), [category, type, q, sort]);
@@ -47,6 +47,7 @@ export default function Shop() {
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Sort by
           <select className="input w-auto py-2" value={sort} onChange={(e) => update({ sort: e.target.value })}>
+            {(q.trim() || sort === 'relevance') && <option value="relevance">Relevance</option>}
             {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
