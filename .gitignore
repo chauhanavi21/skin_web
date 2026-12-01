@@ -5,5 +5,9 @@ frontend/src/generated/product-images.json
 .env
 .env.*
 backend/data/
+search/.venv/
+search/data/
+search/artifacts/
+__pycache__/
 *.log
 .DS_Store
