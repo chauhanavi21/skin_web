@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import { Status } from '../components/Status.jsx';
+import { useAsync } from '../components/useAsync.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { OrderSummary } from './CartPage.jsx';
@@ -21,8 +23,18 @@ export default function Checkout() {
   const [form, setForm] = useState({ name: user?.name ?? '', address: '', city: '', zip: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const status = useAsync(api.health, []);
 
   if (cart.lines.length === 0) return <Navigate to="/cart" replace />;
+  if (status.loading || status.error) return <Status loading={status.loading} error={status.error} />;
+  if (status.data?.checkoutAvailable === false) {
+    return (
+      <Status>
+        <h1 className="text-3xl">Online checkout is currently unavailable</h1>
+        <Link to="/shop" className="btn mt-6">Continue shopping</Link>
+      </Status>
+    );
+  }
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 

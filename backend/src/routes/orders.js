@@ -6,6 +6,8 @@ import { HttpError, str } from '../http.js';
 const router = Router();
 router.use(requireAuth);
 
+export const demoCheckoutAvailable = process.env.NODE_ENV !== 'production';
+
 const FREE_SHIPPING_OVER_CENTS = 5000;
 const FLAT_SHIPPING_CENTS = 599;
 const MAX_QTY_PER_ITEM = 10;
@@ -50,6 +52,8 @@ router.get('/:id', (req, res) => {
 // Prices are always read from the database, never trusted from the client.
 // Payment is a local stand-in: any order that passes validation is marked "paid".
 router.post('/', (req, res) => {
+  if (!demoCheckoutAvailable) throw new HttpError(503, 'Online checkout is currently unavailable.');
+
   const body = req.body ?? {};
   const shipping = {
     name: str(body.shipping?.name, { field: 'Full name', max: 100 }),

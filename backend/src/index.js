@@ -4,7 +4,7 @@ import { seedIfEmpty } from './seed.js';
 import { HttpError } from './http.js';
 import productsRouter from './routes/products.js';
 import authRouter from './routes/auth.js';
-import ordersRouter from './routes/orders.js';
+import ordersRouter, { demoCheckoutAvailable } from './routes/orders.js';
 
 const PORT = Number(process.env.PORT) || 4000;
 const ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
@@ -16,7 +16,7 @@ app.disable('x-powered-by');
 app.use(cors({ origin: ORIGIN.split(',') }));
 app.use(express.json({ limit: '50kb' }));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, checkoutAvailable: demoCheckoutAvailable }));
 app.use('/api/products', productsRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/orders', ordersRouter);
