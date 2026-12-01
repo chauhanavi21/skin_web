@@ -97,6 +97,56 @@ and tries a title spelling correction when the first pass yields no candidates.
 The query set represents the seed catalog. Use judgments from the target catalog
 when evaluating on new products or storefronts.
 
+## Compare a larger training run
+
+Train a candidate with 6,000 English queries using the same validation and test
+query counts as the pilot. Save it as a separate artifact so both versions can
+be evaluated against the same catalog.
+
+```powershell
+.\model\.venv\Scripts\python.exe model/train.py --train-queries 6000 --validation-queries 400 --test-queries 600 --output model/artifacts/ranker-expanded.json
+```
+
+Start the candidate in another terminal at the repository root.
+
+```powershell
+$env:BLOOM_SEARCH_MODEL = (Resolve-Path model/artifacts/ranker-expanded.json).Path
+.\model\.venv\Scripts\python.exe -m uvicorn service:app --app-dir model --host 127.0.0.1 --port 8768
+```
+
+Run a second backend on port 4103 with `BLOOM_SEARCH_URL` set to
+`http://127.0.0.1:8768`. The comparison checks that both endpoints serve the same
+catalog fields and measures classic search, the pilot, and the candidate.
+
+```powershell
+python model/compare.py --candidate-url http://127.0.0.1:4103 --output model/artifacts/bloom-expanded-eval.json
+```
+
+Use `--cases path/to/labeled-shopper-queries.json` to evaluate queries collected
+from the destination storefront. Each entry has a `q` string and a `relevant` list
+of expected product slugs. Use an empty list for a query with no catalog match.
+The existing fixture also shows optional category, product type, and price
+expectations.
+
+### Expanded run results
+
+The expanded model trained on 111,226 judgments in 17 minutes 33 seconds on
+the CPU. Both rankers used the same 600 ESCI holdout queries and the same
+87 Bloom cases.
+
+| Measure | Pilot | Expanded |
+| --- | ---: | ---: |
+| Held-out ESCI nDCG@10 | 0.90157 | 0.90182 |
+| Relevant first result, Bloom | 77 / 79 | 78 / 79 |
+| Bloom nDCG@5 on queries with a match | 0.9890 | 0.9938 |
+| Correct empty results | 8 / 8 | 8 / 8 |
+| Price violations | 0 | 0 |
+| Warm API p95, median of three runs | 37.3 ms | 36.5 ms |
+
+Use `BLOOM_SEARCH_MODEL` with the expanded artifact to serve this version in
+the preview. The benchmark covers Bloom's seeded products. The next evaluation
+requires labeled queries from actual shoppers.
+
 ## Sources
 
 - Amazon publishes the Shopping Queries dataset under Apache-2.0. [Dataset](https://github.com/amazon-science/esci-data)
