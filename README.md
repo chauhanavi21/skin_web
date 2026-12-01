@@ -82,7 +82,7 @@ $env:API_URL = "http://localhost:4100"; npm run dev
 ## Features
 
 - Browse, filter by category and product type, search, and sort
-- [Train and try the optional local search ranker](search/README.md)
+- [Train and try the optional local search ranker](model/README.md)
 - Product pages with ingredients, stock warnings and related products
 - Cart saved in the browser, free shipping over $50
 - Accounts (register / sign in, scrypt-hashed passwords, JWT sessions)

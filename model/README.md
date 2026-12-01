@@ -5,15 +5,18 @@ trained LightGBM ranker combines title, brand, and description matches with E5-s
 embeddings. SQLite applies category, product type, featured, and price constraints to
 the live catalog. Explicit storefront sorting applies to the matching products.
 
+Training code and benchmark queries live in `model/`. Downloads go into `model/data/`,
+and trained weights and benchmark reports go into `model/artifacts/`.
+
 ## Download and train on Windows
 
 Create the environment and train the pilot from the repository root with Python 3.11 or newer.
 
 ```powershell
-python -m venv search/.venv
-.\search\.venv\Scripts\python.exe -m pip install -r search/requirements.txt
-.\search\.venv\Scripts\python.exe search/download.py
-.\search\.venv\Scripts\python.exe search/train.py --train-queries 1500 --validation-queries 400 --test-queries 600
+python -m venv model/.venv
+.\model\.venv\Scripts\python.exe -m pip install -r model/requirements.txt
+.\model\.venv\Scripts\python.exe model/download.py
+.\model\.venv\Scripts\python.exe model/train.py --train-queries 1500 --validation-queries 400 --test-queries 600
 ```
 
 The download is about 1.2 GB. The trainer samples English queries reproducibly, keeps
@@ -21,7 +24,7 @@ Amazon's official test queries held out, and uses a validation set drawn from th
 official training split. Exact and substitute judgments receive relevance credit.
 Complementary and irrelevant products receive zero gain. The training output compares
 the learned ranker with keyword-only and embedding-only ranking on ESCI's candidate
-lists. The artifact at `search/artifacts/ranker.json` includes the model, metrics,
+lists. The artifact at `model/artifacts/ranker.json` includes the model, metrics,
 threshold, source revisions, and training package versions.
 
 Use `--train-queries 0` to use all eligible English training queries outside the
@@ -35,7 +38,7 @@ Run the model service and backend in separate terminals.
 ### Model service
 
 ```powershell
-.\search\.venv\Scripts\python.exe -m uvicorn service:app --app-dir search --host 127.0.0.1 --port 8766
+.\model\.venv\Scripts\python.exe -m uvicorn service:app --app-dir model --host 127.0.0.1 --port 8766
 ```
 
 ### Bloom backend
@@ -53,9 +56,9 @@ npm.cmd start
 Run the comparison for one query or the labeled catalog benchmark from the repository root.
 
 ```powershell
-python search/compare.py --query "conditioner for dry hair"
-python search/compare.py --query 'sunscreen under $20'
-python search/compare.py --output search/artifacts/bloom-eval.json
+python model/compare.py --query "conditioner for dry hair"
+python model/compare.py --query 'sunscreen under $20'
+python model/compare.py --output model/artifacts/bloom-eval.json
 ```
 
 To try the shop UI, enter `frontend`, run `npm.cmd ci`, set `$env:API_URL = "http://localhost:4102"`,
@@ -70,7 +73,7 @@ The service accepts `POST /rank` with a `query` string and `products` array. Sup
 an integer `id` and a `name` per product, plus any available `brand`, `type`,
 `description`, and `ingredients`. It returns matching product IDs in order. To
 serve an existing artifact on another machine, copy the artifact and run
-`python search/download.py --encoder-only` before starting the service.
+`python model/download.py --encoder-only` before starting the service.
 
 ## Pilot results
 
