@@ -1,13 +1,22 @@
-"""Compare both search engines through the running Bloom product API."""
+"""Compare search configurations through the running Bloom product API."""
 
 import argparse
 import json
 import math
+from pathlib import Path
 from time import perf_counter
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from download import ROOT
+
+
+def catalog(base_url):
+    with urlopen(f"{base_url.rstrip('/')}/api/products", timeout=6) as response:
+        items = json.load(response)
+    fields = ("name", "brand", "category", "type", "description", "ingredients", "priceCents",
+              "rating", "reviewCount", "featured")
+    return {item["slug"]: tuple(item[field] for field in fields) for item in items}
 
 
 def search(base_url, case, engine):
@@ -48,7 +57,7 @@ def measure(base_url, cases, engine):
         ndcgs.append(dcg / ideal)
     times.sort()
     return {
-        "ndcg_at_5": round(sum(ndcgs) / len(ndcgs), 4),
+        "ndcg_at_5": round(sum(ndcgs) / len(ndcgs), 4) if ndcgs else None,
         "hit_at_1": hit_at_1,
         "queries_with_matches": len(ndcgs),
         "correct_empty_results": empty,
@@ -62,21 +71,39 @@ def measure(base_url, cases, engine):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:4102")
-    parser.add_argument("--query", help="Show the top five results from both engines for one query")
+    parser.add_argument("--candidate-url", help="Compare a second Bloom API running another trained ranker")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--query", help="Show the top five results from each configuration for one query")
+    inputs.add_argument("--cases", type=Path, help="Use a JSON file of labeled shopper queries")
     parser.add_argument("--output", help="Write the full report, including misses, to this file")
     args = parser.parse_args()
-    engines = ("classic", "trained")
+    engines = [("classic", args.url, "classic"), ("trained", args.url, "trained")]
+    catalog_items = catalog(args.url)
+    if args.candidate_url:
+        if catalog_items != catalog(args.candidate_url):
+            parser.error("Both endpoint catalogs must match before comparing models")
+        engines[1] = ("pilot", args.url, "trained")
+        engines.append(("candidate", args.candidate_url, "trained"))
+
     if args.query:
-        for engine in engines:
-            items, ms = search(args.url, {"q": args.query}, engine)
-            print(f"\n{engine} ({ms:.1f} ms)")
+        for label, url, engine in engines:
+            items, ms = search(url, {"q": args.query}, engine)
+            print(f"\n{label} ({ms:.1f} ms)")
             for item in items[:5]:
                 print(f"  {item['name']}  ${item['priceCents'] / 100:.2f}")
             if not items:
                 print("  No results")
     else:
-        cases = json.loads((ROOT / "bloom_queries.json").read_text(encoding="utf-8"))
-        report = {engine: measure(args.url, cases, engine) for engine in engines}
+        cases = json.loads((args.cases or ROOT / "bloom_queries.json").read_text(encoding="utf-8"))
+        if not cases:
+            parser.error("The query file is empty")
+        for case in cases:
+            if not case["q"].strip():
+                parser.error("Each case needs a search query")
+            unknown = set(case["relevant"]) - catalog_items.keys()
+            if unknown:
+                parser.error(f"Expected product slugs missing from the catalog: {', '.join(sorted(unknown))}")
+        report = {label: measure(url, cases, engine) for label, url, engine in engines}
         if args.output:
             with open(args.output, "w", encoding="utf-8") as file:
                 json.dump(report, file, indent=2)
