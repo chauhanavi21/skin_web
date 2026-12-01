@@ -10,9 +10,28 @@ from fastapi import FastAPI, Request
 import lightgbm as lgb
 import numpy as np
 from pydantic import BaseModel, Field
+from rapidfuzz.distance import DamerauLevenshtein
 
 from download import E5_REVISION, ROOT
-from ranking import Encoder, FEATURES, Product, Query, features
+from ranking import Encoder, FEATURES, Product, Query, features, normalize
+
+
+MIN_SEMANTIC_SIMILARITY = 0.83
+
+
+def correct_title_terms(terms, vocabulary):
+    corrected = terms & vocabulary
+    for term in terms - vocabulary:
+        limit = 2 if len(term) >= 6 else 1
+        distances = [
+            (DamerauLevenshtein.distance(term, word, score_cutoff=limit), word)
+            for word in vocabulary if len(term) >= 4 and word.startswith(term[0])
+        ]
+        distances.sort()
+        if not distances or distances[0][0] > limit or (len(distances) > 1 and distances[0][0] == distances[1][0]):
+            return set()
+        corrected.add(distances[0][1])
+    return corrected if corrected != terms else set()
 
 
 class CatalogProduct(BaseModel):
@@ -54,8 +73,23 @@ class Ranker:
         scores = self.model.predict(matrix, num_threads=1)
         exact_title = matrix[:, 0]
         exact_brand = matrix[:, 2]
-        match = (scores >= self.threshold) | (matrix[:, 3] == 1) | (matrix[:, 4] == 1) | (exact_brand == 1)
+        matches_title_terms = matrix[:, 3] == 1
+        matches_detail_terms = matrix[:, 4] == 1
+        semantic_match = (similarities >= MIN_SEMANTIC_SIMILARITY) & (scores >= self.threshold)
+        match = matches_title_terms | matches_detail_terms | (exact_brand == 1) | semantic_match
+
+        # When the query names a catalog type, retain matches for that type and literal product names.
+        types = [normalize(product.type) for product in request.products]
+        query_phrase = f" {query.normalized} "
+        requested_types = {kind for kind in types if kind and f" {kind} " in query_phrase}
+        if requested_types:
+            match &= matches_title_terms | np.array([kind in requested_types for kind in types])
         order = np.lexsort((-scores, -exact_brand, -exact_title))
+        if not match.any() and not requested_types:
+            vocabulary = set.union(*(doc.title_terms for doc in documents))
+            corrected = correct_title_terms(query.terms, vocabulary)
+            if corrected:
+                match = [corrected <= doc.title_terms for doc in documents]
         return [request.products[i].id for i in order if match[i]]
 
 
