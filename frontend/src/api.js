@@ -42,6 +42,7 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
+  health: () => request('/health'),
   products: (params = {}) => {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
     return request(`/products${qs ? `?${qs}` : ''}`);

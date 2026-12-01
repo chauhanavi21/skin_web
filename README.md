@@ -91,7 +91,7 @@ $env:API_URL = "http://localhost:4100"; npm run dev
 
 ## Notes
 
-- **Payments are a local stand-in**: placing an order marks it `paid`. Real payment and email providers are intentionally not wired up yet.
+- Development checkout simulates payment. Set `NODE_ENV=production` to keep checkout unavailable while the storefront serves the catalog and search.
 - The JWT signing key is generated into `backend/data/jwt.secret` (gitignored), or set `JWT_SECRET`.
 - The database lives in `backend/data/ecom.db` (gitignored). Delete it to start fresh.
 - Product photos are free Unsplash images stored locally in `frontend/public/images/products/<slug>.jpg`. The dev and production build commands generate responsive WebP variants from those originals. To update the variants while developing, replace a source photo and run `npm run images:generate` from `frontend`.
@@ -103,6 +103,7 @@ $env:API_URL = "http://localhost:4100"; npm run dev
 
 | Method | Path | Notes |
 | --- | --- | --- |
+| GET | `/api/health` | service health and checkout availability |
 | GET | `/api/products` | `category`, `type`, `q`, `sort`, `featured=1` |
 | GET | `/api/products/meta` | categories and types with counts |
 | GET | `/api/products/:slug` | includes `related` |
