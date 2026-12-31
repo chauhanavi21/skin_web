@@ -99,6 +99,19 @@ $env:API_URL = "http://localhost:4100"; npm run dev
 - **Theme.** Every colour comes from one setting, `ACTIVE_PALETTE`, at the top of `frontend/tailwind.config.js`. It is `'peach'` (peach, brown and rose pink); change it to `'blue'` for the light-blue version. Restart the dev server after changing it.
 - Fonts are bundled locally via `@fontsource`, so the site makes no third-party requests.
 
+## Order-history load
+
+From `backend`, run `npm run load:order-history`. The test mounts the order
+router on a temporary loopback server and uses `ECOM_DATA_DIR` for a disposable
+SQLite database. The normal server also accepts `ECOM_DATA_DIR` to select a
+different database directory.
+
+Four test clients read a 60-order history from a database with 20,000 archived
+orders. Across three runs per revision, median p95 went from 108.56 ms to
+21.11 ms, and median throughput went from 44.4 to 245.5 requests/second. SQLite
+uses indexes to find line items and return the customer’s orders newest first.
+Existing databases add the indexes when the backend opens them.
+
 ## API
 
 | Method | Path | Notes |
