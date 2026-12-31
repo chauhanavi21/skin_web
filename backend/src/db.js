@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
+export const dataDir = process.env.ECOM_DATA_DIR
+  ? path.resolve(process.env.ECOM_DATA_DIR)
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
 export const db = new DatabaseSync(path.join(dataDir, 'ecom.db'));
@@ -56,6 +58,7 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_orders_user ON orders (user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id, id DESC);
 
   CREATE TABLE IF NOT EXISTS order_items (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,6 +70,7 @@ db.exec(`
     price_cents INTEGER NOT NULL,
     qty         INTEGER NOT NULL CHECK (qty > 0)
   );
+  CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items (order_id);
 `);
 
 /** Runs fn inside a write transaction; rolls back if it throws. */
